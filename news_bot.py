@@ -26,16 +26,15 @@ def fetch_news():
     today = datetime.now(timezone(timedelta(hours=8))).strftime("%Y/%m/%d")
     taiwan_news = []
     other_news = []
-
     for feed_info in FEEDS:
         feed = feedparser.parse(feed_info["url"])
         entries = feed.entries[:MAX_PER_SOURCE]
         for entry in entries:
-            title = entry.get("title", "（無標題）")
+            title = entry.get("title", "no title")
             summary = entry.get("summary", "")
             summary = summary[:100].replace("\n", " ").strip()
-            if summary and not summary.endswith("…"):
-                summary += "…"
+            if summary and not summary.endswith("..."):
+                summary += "..."
             link = entry.get("link", "")
             item = {
                 "source": feed_info["name"],
@@ -47,19 +46,37 @@ def fetch_news():
                 taiwan_news.append(item)
             else:
                 other_news.append(item)
-
     return today, taiwan_news, other_news
 
 def build_message(today, taiwan_news, other_news):
-    lines = [f"📰 每日新聞速報 {today}\n"]
-
+    lines = ["every day news " + today + "\n"]
     if taiwan_news:
-        lines.append("🇹🇼 *台灣重點新聞*")
+        lines.append("Taiwan news")
         for item in taiwan_news:
-            lines.append(f"\n▍{item['title']}")
+            lines.append("\n" + item["title"])
             if item["summary"]:
-                lines.append(f"{item['summary']}")
-            lines.append(f"🔗 {item['link']}")
-
+                lines.append(item["summary"])
+            lines.append(item["link"])
     if other_news:
-        lines.append(
+        lines.append("\n\nother news")
+        for item in other_news[:6]:
+            lines.append("\n" + item["title"])
+            if item["summary"]:
+                lines.append(item["summary"])
+            lines.append(item["link"])
+    return "\n".join(lines)
+
+def send_telegram_message(text):
+    url = "https://api.telegram.org/bot" + TELEGRAM_TOKEN + "/sendMessage"
+    payload = {
+        "chat_id": TELEGRAM_CHAT_ID,
+        "text": text,
+    }
+    resp = requests.post(url, json=payload)
+    print("Telegram API: " + str(resp.status_code))
+
+if __name__ == "__main__":
+    today, taiwan_news, other_news = fetch_news()
+    message = build_message(today, taiwan_news, other_news)
+    print(message)
+    send_telegram_message(message)
